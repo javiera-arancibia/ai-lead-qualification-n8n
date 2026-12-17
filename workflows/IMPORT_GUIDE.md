@@ -2,7 +2,7 @@
 
 Eight n8n workflows that take an inbound lead, read the message with AI, pick the right plan with fixed business rules, update HubSpot, reply in the lead's own language and send large accounts to a human for approval. A daily health check confirms every connection still works. Designed and built by Javiera Arancibia for Stockelo, a demo SaaS company used as a realistic test bed.
 
-Measured on 40 test leads: median reply in 13.5 s, right plan 33/34, every large account routed to approval (34/34), 0 leads lost.
+Measured on 40 test leads: median reply in 13.5 s, right plan 33/34, large-account call right 34/34 (all 7 large accounts sent to approval, 0 false flags), 0 leads lost.
 
 ## What's inside
 
@@ -20,7 +20,7 @@ Measured on 40 test leads: median reply in 13.5 s, right plan 33/34, every large
 ## Before you import
 
 **Credentials** (n8n → Credentials), then select them on the nodes that ask:
-- HubSpot: private app token (`hubspotAppToken`)
+- HubSpot: private app token (`hubspotAppToken`) with read and write on contacts, companies and deals (`crm.objects.contacts.*`, `crm.objects.companies.*`, `crm.objects.deals.*`). HubSpot covers notes and meetings with the contacts scope; if your account answers 403 on notes, also request `crm.objects.notes.*`.
 - Google Gemini API (`googlePalmApi`)
 - SMTP for sending email
 - Telegram bot
@@ -38,7 +38,13 @@ Measured on 40 test leads: median reply in 13.5 s, right plan 33/34, every large
 | Deal | `stk_origen` | Dropdown | Options `web`, `webhook`, `formulario`, `correo` |
 | Deal | `stk_ultimo_mensaje` | Date and time | When the last message arrived |
 
-**Data tables** (n8n → Data tables):
+**Data tables** (n8n → Data tables). Column types matter: the duplicate-alert check compares `alerta_enviada` with `true`, so it must be a boolean.
+- Boolean: `entrada_valida`, `cuenta_grande`, `intento_manipulacion`, `recordatorio_enviado`, `alerta_enviada`
+- Number: `canales`, `pedidos_mes`, `puntaje`, `segundos_respuesta`, `intentos_ia`
+- Date: `recibido_en`, `respondido_en`, `aprobacion_pedida_en`, `aprobacion_decidida_en`, `demo_agendada_en`, `demo_fecha`, `creada_en`, `enviada_en`
+- Every other column is a string.
+
+Columns:
 - Lead log: `lead_id, test_id, origen, recibido_en, nombre, correo, empresa, sitio_web, mensaje, entrada_valida, errores_entrada, estado, idioma, pais, canales, pedidos_mes, plan, puntaje, prioridad, cuenta_grande, hubspot_deal_id, respondido_en, segundos_respuesta, error, extraccion, intento_manipulacion, explicacion, hubspot_contact_id, hubspot_company_id, hubspot_accion, respuesta_tipo, aprobacion_estado, aprobacion_pedida_en, aprobacion_decidida_en, aprobacion_comentario, recordatorio_enviado, ejecucion_id, intentos_ia, demo_agendada_en, demo_fecha`
 - Alerts: `clave, proyecto, tipo, gravedad, lead_id, flujo, paso, detalle, accion_sugerida, link, alerta_enviada, creada_en, enviada_en`
 
@@ -49,7 +55,7 @@ Measured on 40 test leads: median reply in 13.5 s, right plan 33/34, every large
 | `you@example.com` | Sender, approver and test inbox ("Reply settings" node) |
 | `YOUR_HUBSPOT_PORTAL_ID` | HubSpot → Settings → Account |
 | `https://meetings.hubspot.com/YOUR-BOOKING-LINK` | HubSpot → Meetings |
-| `STAGE_ID_*` (7) | HubSpot → Deal pipeline → stage IDs |
+| `STAGE_ID_*` (7) | HubSpot → Deal pipeline → stage IDs. The workflows use the `default` sales pipeline; if you use another one, change `pipeline: 'default'` in 01 ("Prepare CRM data") and the `'default'` check in 03 |
 | `DATA_TABLE_ID_*` (2) | The tables you created above |
 | `WORKFLOW_ID_SEND_ALERT` | The ID n8n gives workflow 04 after import |
 | `YOUR_TELEGRAM_CHAT_ID` | Your chat with the bot |

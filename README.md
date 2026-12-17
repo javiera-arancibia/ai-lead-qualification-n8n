@@ -37,11 +37,9 @@ How the 40 test leads add up: 4 were spam and blocked before any reply (36 repli
 
 ## My role and key decisions
 
-| | |
-|---|---|
-| **Role** | I designed and delivered the system end to end: requirements, business rules, data model, CRM policy, test plan and measurement. |
-| **Constraint** | $0 budget, leads in Spanish and English, and messy free-text messages. |
-| **Key decision** | Use AI only where it is strong (reading) and keep every business decision in rules that can be audited and tested. A separate 40-case regression test checks the rule engine in one second, with no AI calls, after every rule change. |
+- **Role**: I designed and delivered the system end to end: requirements, business rules, data model, CRM policy, test plan and measurement.
+- **Constraint**: $0 budget, leads in Spanish and English, and messy free-text messages.
+- **Key decision**: Use AI only where it is strong (reading) and keep every business decision in rules that can be audited and tested. A separate 40-case regression test checks the rule engine in one second, with no AI calls, after every rule change.
 
 ## Reliability: one week unattended
 
@@ -53,9 +51,15 @@ From Dec 10 to 16, 2026 the system ran without anyone touching it: **950 automat
 
 ![Main workflow](images/n8n_main_workflow.png)
 
-| Daily health check | Telegram notification | HubSpot deal moved by itself |
-|---|---|---|
-| ![Health check 12 of 12](images/health_check_12_of_12.png) | ![Demo booked alert](images/telegram_demo_booked.jpg) | ![HubSpot deal in Demo booked](images/hubspot_deal_demo_booked.jpg) |
+| Daily health check: 12 of 12 PASS | HubSpot deal moved to "Demo booked" by itself |
+|---|---|
+| ![Health check 12 of 12](images/health_check_12_of_12.png) | ![HubSpot deal in Demo booked](images/hubspot_deal_demo_booked.jpg) |
+
+**Telegram notification** sent to sales when the demo is booked:
+
+<img src="images/telegram_demo_booked.jpg" alt="Demo booked alert on Telegram" width="640">
+
+*Click any screenshot to see it full size.*
 
 ## Deployment and production readiness
 

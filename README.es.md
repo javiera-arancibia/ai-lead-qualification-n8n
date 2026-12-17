@@ -37,11 +37,9 @@ Cómo se reparten los 40 interesados de prueba: 4 eran spam y se bloquearon ante
 
 ## Mi rol y decisiones clave
 
-| | |
-|---|---|
-| **Rol** | Diseñé y entregué el sistema de punta a punta: requisitos, reglas de negocio, modelo de datos, política del CRM, plan de pruebas y medición. |
-| **Restricción** | Presupuesto USD 0, interesados en español e inglés y mensajes libres y desordenados. |
-| **Decisión clave** | Usar la IA solo donde es fuerte (leer) y dejar cada decisión de negocio en reglas que se pueden auditar y probar. Una prueba de regresión aparte, de 40 casos, revisa el motor de reglas en un segundo, sin llamar a la IA, después de cada cambio de reglas. |
+- **Rol**: Diseñé y entregué el sistema de punta a punta: requisitos, reglas de negocio, modelo de datos, política del CRM, plan de pruebas y medición.
+- **Restricción**: Presupuesto USD 0, interesados en español e inglés y mensajes libres y desordenados.
+- **Decisión clave**: Usar la IA solo donde es fuerte (leer) y dejar cada decisión de negocio en reglas que se pueden auditar y probar. Una prueba de regresión aparte, de 40 casos, revisa el motor de reglas en un segundo, sin llamar a la IA, después de cada cambio de reglas.
 
 ## Confiabilidad: una semana sin supervisión
 
@@ -53,9 +51,15 @@ Del 10 al 16 de diciembre de 2026 el sistema corrió sin que nadie lo tocara: **
 
 ![Flujo principal](images/n8n_main_workflow.png)
 
-| Control de salud diario | Aviso en Telegram | Negocio de HubSpot movido solo |
-|---|---|---|
-| ![Control de salud 12 de 12](images/health_check_12_of_12.png) | ![Aviso de demo agendada](images/telegram_demo_booked.jpg) | ![Negocio en Demo booked](images/hubspot_deal_demo_booked.jpg) |
+| Control de salud diario: 12 de 12 PASS | Negocio de HubSpot movido solo a "Demo booked" |
+|---|---|
+| ![Control de salud 12 de 12](images/health_check_12_of_12.png) | ![Negocio en Demo booked](images/hubspot_deal_demo_booked.jpg) |
+
+**Aviso en Telegram** que recibe ventas cuando se agenda la demo:
+
+<img src="images/telegram_demo_booked.jpg" alt="Aviso de demo agendada en Telegram" width="640">
+
+*Haz clic en cualquier captura para verla en tamaño completo.*
 
 ## Despliegue y paso a producción
 
