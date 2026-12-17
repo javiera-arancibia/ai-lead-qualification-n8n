@@ -1,0 +1,880 @@
+{
+  "name": "STK-P1 · Watchdog (retries, expired approvals, daily digest)",
+  "description": "Every 15 min: retries AI errors (max 3), alerts expired approvals; daily 9:00 summary. Texts in English.",
+  "nodes": [
+    {
+      "id": "39323f25-312f-4daf-82f2-14218f6f7c14",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "59a7ac4d-65ac-4e81-a937-c0312c954826",
+      "name": "Find leads with AI errors",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_LEAD_LOG",
+          "cachedResultName": "STK · Registro de interesados"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "estado",
+              "condition": "eq",
+              "keyValue": "error_ia"
+            },
+            {
+              "keyName": "recibido_en",
+              "condition": "gte",
+              "keyValue": "={{ $now.minus(24, 'hours').toUTC().toISO() }}"
+            }
+          ]
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "id": "e50920ef-b35b-41d2-aeec-165015e5894e",
+      "name": "Decide: retry or alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const MAX_INTENTOS = 3;\nconst intentos = Number($json.intentos_ia) || 1;\nreturn { json: { ...$json, intentos, quedan_intentos: intentos < MAX_INTENTOS, intento_siguiente: intentos + 1, max_intentos: MAX_INTENTOS } };"
+      }
+    },
+    {
+      "id": "e7cddb85-d8ec-4a50-bf73-b406f228a958",
+      "name": "Retries left?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.quedan_intentos }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "bc4cf75d-c66c-47fc-b751-f90595ff99c0",
+      "name": "Reprocess lead (new attempt)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/stockelo/interesados",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.nombre, email: $json.correo, company: $json.empresa, website: $json.sitio_web, message: $json.mensaje, origen: $json.origen, test_id: $json.test_id, reintento_de: $json.lead_id, intento: $json.intento_siguiente, recibido_en_original: $json.recibido_en }) }}",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "0bd278f0-f94e-4ee9-a00d-59ef4f0a5975",
+      "name": "Mark: AI retries exhausted",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_LEAD_LOG",
+          "cachedResultName": "STK · Registro de interesados"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lead_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.lead_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "estado": "error_ia_agotado"
+          },
+          "schema": [
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9c2b9706-eec9-4565-885a-593726949812",
+      "name": "Build alert: AI exhausted",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        192
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "clave",
+              "value": "={{ $('Decide: retry or alert').item.json.lead_id }}:ia_agotada",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "proyecto",
+              "value": "P1",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "tipo",
+              "value": "ia_agotada",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "gravedad",
+              "value": "critica",
+              "type": "string"
+            },
+            {
+              "id": "a5",
+              "name": "lead_id",
+              "value": "={{ $('Decide: retry or alert').item.json.lead_id }}",
+              "type": "string"
+            },
+            {
+              "id": "a6",
+              "name": "flujo",
+              "value": "STK-P1 · Lead qualification",
+              "type": "string"
+            },
+            {
+              "id": "a7",
+              "name": "paso",
+              "value": "AI extracts data (Gemini)",
+              "type": "string"
+            },
+            {
+              "id": "a8",
+              "name": "detalle",
+              "value": "=Gemini did not respond after {{ $('Decide: retry or alert').item.json.intentos }} attempts for {{ $('Decide: retry or alert').item.json.empresa || $('Decide: retry or alert').item.json.correo }}. Last error: {{ ($('Decide: retry or alert').item.json.error || 'no detail').slice(0, 300) }}",
+              "type": "string"
+            },
+            {
+              "id": "a9",
+              "name": "accion_sugerida",
+              "value": "Check the Gemini quota and key in Google AI Studio. Meanwhile, qualify this lead by hand: the full message is in the lead log. It will not be retried again.",
+              "type": "string"
+            },
+            {
+              "id": "a10",
+              "name": "link",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "73b89e5c-21a9-4c00-bc2f-be684eef4411",
+      "name": "Send alert (STK-SHARED)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1344,
+        384
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WORKFLOW_ID_SEND_ALERT",
+          "cachedResultName": "STK-SHARED · Send alert"
+        },
+        "mode": "each",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "clave": "={{ $json.clave }}",
+            "proyecto": "={{ $json.proyecto }}",
+            "tipo": "={{ $json.tipo }}",
+            "gravedad": "={{ $json.gravedad }}",
+            "lead_id": "={{ $json.lead_id }}",
+            "flujo": "={{ $json.flujo }}",
+            "paso": "={{ $json.paso }}",
+            "detalle": "={{ $json.detalle }}",
+            "accion_sugerida": "={{ $json.accion_sugerida }}",
+            "link": "={{ $json.link }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "clave",
+              "displayName": "clave",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "proyecto",
+              "displayName": "proyecto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "tipo",
+              "displayName": "tipo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "gravedad",
+              "displayName": "gravedad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "flujo",
+              "displayName": "flujo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "paso",
+              "displayName": "paso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "detalle",
+              "displayName": "detalle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "accion_sugerida",
+              "displayName": "accion_sugerida",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "link",
+              "displayName": "link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "ea55eca2-28b0-401e-8d4a-2ce6ffe62845",
+      "name": "Find expired approvals",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        384
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_LEAD_LOG",
+          "cachedResultName": "STK · Registro de interesados"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "aprobacion_estado",
+              "condition": "eq",
+              "keyValue": "vencida"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "122e8985-e5dc-4537-b54f-a7f8c06d82dc",
+      "name": "Not alerted yet?",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        384
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_ALERTS",
+          "cachedResultName": "STK · Alertas"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "clave",
+              "keyValue": "={{ $json.lead_id + ':aprobacion_vencida' }}"
+            },
+            {
+              "keyName": "alerta_enviada",
+              "condition": "eq",
+              "keyValue": "={{ true }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "be9146ff-a3c3-462f-808b-965900e59b2d",
+      "name": "Build alert: expired approval",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1120,
+        384
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "v1",
+              "name": "clave",
+              "value": "={{ $json.lead_id }}:aprobacion_vencida",
+              "type": "string"
+            },
+            {
+              "id": "v2",
+              "name": "proyecto",
+              "value": "P1",
+              "type": "string"
+            },
+            {
+              "id": "v3",
+              "name": "tipo",
+              "value": "aprobacion_vencida",
+              "type": "string"
+            },
+            {
+              "id": "v4",
+              "name": "gravedad",
+              "value": "aviso",
+              "type": "string"
+            },
+            {
+              "id": "v5",
+              "name": "lead_id",
+              "value": "={{ $json.lead_id }}",
+              "type": "string"
+            },
+            {
+              "id": "v6",
+              "name": "flujo",
+              "value": "STK-P1 · Lead qualification",
+              "type": "string"
+            },
+            {
+              "id": "v7",
+              "name": "paso",
+              "value": "Wait for decision (after reminder)",
+              "type": "string"
+            },
+            {
+              "id": "v8",
+              "name": "detalle",
+              "value": "=Nobody approved or rejected the large account {{ $json.empresa || $json.correo }} ({{ $json.plan || '?' }} plan, {{ $json.pedidos_mes || '?' }} orders/mo) within 48 h. The lead was told a person would review it and is still waiting.",
+              "type": "string"
+            },
+            {
+              "id": "v9",
+              "name": "accion_sugerida",
+              "value": "Decide today in HubSpot: move the deal to Qualified (and send the proposal) or to Closed lost, and email the lead. The approval link no longer works.",
+              "type": "string"
+            },
+            {
+              "id": "v10",
+              "name": "link",
+              "value": "={{ $json.hubspot_deal_id ? 'https://app.hubspot.com/contacts/YOUR_HUBSPOT_PORTAL_ID/record/0-3/' + $json.hubspot_deal_id : '' }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9b91f692-0f10-4b25-9244-28c34cf3a6e9",
+      "name": "Every day at 9:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        224,
+        576
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        },
+        "misfirePolicy": "coalesce"
+      }
+    },
+    {
+      "id": "10be4886-ead6-4984-a961-06e033aef24b",
+      "name": "Read leads of the last 24 h",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        576
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_LEAD_LOG",
+          "cachedResultName": "STK · Registro de interesados"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "recibido_en",
+              "condition": "gte",
+              "keyValue": "={{ $now.minus(24, 'hours').toUTC().toISO() }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "97b0430b-02cf-4af1-bf22-f55787c939ff",
+      "name": "Read pending approvals",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        576
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_LEAD_LOG",
+          "cachedResultName": "STK · Registro de interesados"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "estado",
+              "condition": "eq",
+              "keyValue": "esperando_aprobacion"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ec8c2f52-ab04-4140-8717-4772da40c2e7",
+      "name": "Read alerts of the last 24 h",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        896,
+        576
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_ALERTS",
+          "cachedResultName": "STK · Alertas"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "creada_en",
+              "condition": "gte",
+              "keyValue": "={{ $now.minus(24, 'hours').toUTC().toISO() }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "id": "09f48598-16be-45e2-9a4c-1c3666a33a76",
+      "name": "Build daily digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        576
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const filas = (n) => $(n).all().map(i => i.json).filter(r => r && (r.lead_id || r.clave));\nconst casos = filas('Read leads of the last 24 h');\n// Pending = approval requested and still open. Decided, expired or resolved by hand in HubSpot = not pending.\nconst pendientes = filas('Read pending approvals').filter(p => p.aprobacion_estado === 'pendiente');\nconst alertas = filas('Read alerts of the last 24 h').filter(a => a.tipo !== 'resumen_diario' && a.tipo !== 'prueba');\nconst ahora = $now.setZone('America/Santiago');\n\nconst respondidos = casos.filter(c => c.respondido_en);\nconst segs = respondidos.map(c => Number(c.segundos_respuesta)).filter(n => !isNaN(n) && n > 0);\nconst prom = segs.length ? Math.round(segs.reduce((a, b) => a + b, 0) / segs.length) : null;\n\nconst etiquetas = { calificado: 'qualified', cuenta_grande: 'large accounts', falta_info: 'needs info', no_encaja: 'not a fit', seguimiento: 'follow-ups', ninguna: 'no reply (spam)', entrada_invalida: 'invalid inputs' };\nconst porTipo = {};\nfor (const c of casos) {\n  const t = c.respuesta_tipo ? String(c.respuesta_tipo).split(' →')[0].trim() : (c.estado === 'entrada_invalida' ? 'entrada_invalida' : null);\n  if (t) porTipo[t] = (porTipo[t] || 0) + 1;\n}\nconst desglose = Object.entries(porTipo).map(([t, n]) => n + ' ' + (etiquetas[t] || t)).join(' · ');\n\nconst errores = casos.filter(c => String(c.estado || '').startsWith('error'));\nconst errPor = { 'AI': 0, 'HubSpot': 0, 'email': 0, 'other': 0 };\nfor (const c of errores) { const e = c.estado; if (e.startsWith('error_ia')) errPor['AI']++; else if (e === 'error_hubspot') errPor['HubSpot']++; else if (e === 'error_correo') errPor['email']++; else errPor['other']++; }\nconst detalleErr = Object.entries(errPor).filter(([, n]) => n).map(([k, n]) => k + ' ' + n).join(', ');\n\nlet masAntigua = '';\nconst fechas = pendientes.map(p => DateTime.fromISO(String(p.aprobacion_pedida_en))).filter(d => d.isValid).sort((a, b) => a - b);\nif (fechas.length) { const h = Math.floor(ahora.diff(fechas[0], 'hours').hours); masAntigua = ' (oldest: ' + h + ' h ago)'; }\n\nconst sinEnviar = alertas.filter(a => a.alerta_enviada === false).length;\nconst lineas = [\n  'Last 24 h, as of ' + ahora.setLocale('en').toFormat(\"LLLL d, HH:mm\") + ':',\n  '',\n  '• Leads received: ' + casos.length,\n  '• Auto-replied: ' + respondidos.length + (prom !== null ? ' (avg ' + prom + ' s)' : ''),\n];\nif (desglose) lineas.push('• Outcome: ' + desglose);\nlineas.push('• Approvals pending: ' + pendientes.length + masAntigua);\nlineas.push('• Leads with errors: ' + errores.length + (detalleErr ? ' (' + detalleErr + ')' : ''));\nlineas.push('• Alerts sent: ' + alertas.length + (sinEnviar ? ' (' + sinEnviar + ' could not be sent)' : ''));\nlineas.push('', \"✅ The system is on and watching. If this summary doesn't arrive tomorrow at 9:00, check that the Mac and n8n are running.\");\n\nconst hayProblemas = errores.length > 0 || sinEnviar > 0;\n// Una sola llave por día en producción (no se repite si n8n se reinicia); las pruebas manuales usan otra llave\nconst clave = $execution.mode === 'production' ? 'resumen-diario:' + ahora.toFormat('yyyy-MM-dd') : 'resumen-prueba:' + $now.toMillis();\nreturn [{ json: {\n  clave,\n  proyecto: 'P1', tipo: 'resumen_diario', gravedad: hayProblemas ? 'aviso' : 'info',\n  lead_id: '', flujo: 'STK-P1 · Watchdog', paso: '',\n  detalle: lineas.join('\\n'), accion_sugerida: '', link: ''\n} }];\n"
+      }
+    },
+    {
+      "id": "c118e15d-e492-470b-9a56-29189a5660a6",
+      "name": "Sticky Note bc0e2f9b",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -96
+      ],
+      "parameters": {
+        "content": "## 1 · AI retries + overdue approvals (every 15 min)\n- Leads where **Gemini failed** are re-sent to the main flow (same lead id, original arrival time kept). **Max 3 attempts**, ~15 min apart; then the lead is marked `error_ia_agotado` and a critical alert is sent.\n- Big-account approvals with no decision after **48 h** (`vencida`) trigger one alert with a direct link to the HubSpot deal.",
+        "color": 4,
+        "width": 1280,
+        "height": 608
+      }
+    },
+    {
+      "id": "64277756-e4f4-4e8d-a921-c0e2d4fa2912",
+      "name": "Sticky Note c1557d74",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        480
+      ],
+      "parameters": {
+        "content": "## 2 · Daily \"all good\" digest (9:00 Santiago)\nn8n runs on a laptop: if it is off, **no alert can arrive**, and silence looks like \"everything is fine\".\nThe daily digest makes silence meaningful: leads received, auto-replies and average response time, pending approvals, errors and alerts. **No digest at 9:00 = check that the system is on.**",
+        "color": 6,
+        "width": 1056,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Find leads with AI errors",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Find expired approvals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find leads with AI errors": {
+      "main": [
+        [
+          {
+            "node": "Decide: retry or alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide: retry or alert": {
+      "main": [
+        [
+          {
+            "node": "Retries left?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retries left?": {
+      "main": [
+        [
+          {
+            "node": "Reprocess lead (new attempt)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark: AI retries exhausted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark: AI retries exhausted": {
+      "main": [
+        [
+          {
+            "node": "Build alert: AI exhausted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build alert: AI exhausted": {
+      "main": [
+        [
+          {
+            "node": "Send alert (STK-SHARED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find expired approvals": {
+      "main": [
+        [
+          {
+            "node": "Not alerted yet?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not alerted yet?": {
+      "main": [
+        [
+          {
+            "node": "Build alert: expired approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build alert: expired approval": {
+      "main": [
+        [
+          {
+            "node": "Send alert (STK-SHARED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every day at 9:00": {
+      "main": [
+        [
+          {
+            "node": "Read leads of the last 24 h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read leads of the last 24 h": {
+      "main": [
+        [
+          {
+            "node": "Read pending approvals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read pending approvals": {
+      "main": [
+        [
+          {
+            "node": "Read alerts of the last 24 h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read alerts of the last 24 h": {
+      "main": [
+        [
+          {
+            "node": "Build daily digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build daily digest": {
+      "main": [
+        [
+          {
+            "node": "Send alert (STK-SHARED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "timezone": "America/Santiago",
+    "saveManualExecutions": true
+  },
+  "nodeGroups": [],
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

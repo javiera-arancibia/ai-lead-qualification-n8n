@@ -1,0 +1,423 @@
+{
+  "name": "STK-SHARED · Send alert",
+  "description": "Shared alert sender (P1/P3/P4): dedupes by key, logs to STK · Alertas before sending, sends to Telegram. Texts in English.",
+  "nodes": [
+    {
+      "id": "9f7176ec-544d-4268-ae84-b175c490bb2c",
+      "name": "Receive alert",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "clave",
+              "type": "string"
+            },
+            {
+              "name": "proyecto",
+              "type": "string"
+            },
+            {
+              "name": "tipo",
+              "type": "string"
+            },
+            {
+              "name": "gravedad",
+              "type": "string"
+            },
+            {
+              "name": "lead_id",
+              "type": "string"
+            },
+            {
+              "name": "flujo",
+              "type": "string"
+            },
+            {
+              "name": "paso",
+              "type": "string"
+            },
+            {
+              "name": "detalle",
+              "type": "string"
+            },
+            {
+              "name": "accion_sugerida",
+              "type": "string"
+            },
+            {
+              "name": "link",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e553aabd-6e20-49c4-85df-6eefbb7384b8",
+      "name": "New alert? (no repeats)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_ALERTS",
+          "cachedResultName": "STK · Alertas"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "clave",
+              "keyValue": "={{ $json.clave }}"
+            },
+            {
+              "keyName": "alerta_enviada",
+              "condition": "eq",
+              "keyValue": "={{ true }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "8367b0f6-e287-4feb-8882-1ab050a6c91f",
+      "name": "Log alert",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_ALERTS",
+          "cachedResultName": "STK · Alertas"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "clave": "={{ $('Receive alert').item.json.clave }}",
+            "proyecto": "={{ $('Receive alert').item.json.proyecto }}",
+            "tipo": "={{ $('Receive alert').item.json.tipo }}",
+            "gravedad": "={{ $('Receive alert').item.json.gravedad }}",
+            "lead_id": "={{ $('Receive alert').item.json.lead_id }}",
+            "flujo": "={{ $('Receive alert').item.json.flujo }}",
+            "paso": "={{ $('Receive alert').item.json.paso }}",
+            "detalle": "={{ ($('Receive alert').item.json.detalle || '').slice(0, 1500) }}",
+            "accion_sugerida": "={{ $('Receive alert').item.json.accion_sugerida }}",
+            "link": "={{ $('Receive alert').item.json.link }}",
+            "alerta_enviada": false,
+            "creada_en": "={{ $now.toISO() }}"
+          },
+          "schema": [
+            {
+              "id": "clave",
+              "displayName": "clave",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "proyecto",
+              "displayName": "proyecto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tipo",
+              "displayName": "tipo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gravedad",
+              "displayName": "gravedad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "flujo",
+              "displayName": "flujo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "paso",
+              "displayName": "paso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "detalle",
+              "displayName": "detalle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "accion_sugerida",
+              "displayName": "accion_sugerida",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "link",
+              "displayName": "link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "alerta_enviada",
+              "displayName": "alerta_enviada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "creada_en",
+              "displayName": "creada_en",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d25df2da-81bb-4976-bf88-64f84ca2f25b",
+      "name": "Build message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "// Settings: who receives the alerts (Telegram chat of the operations person)\nconst CHAT_ID = 'YOUR_TELEGRAM_CHAT_ID';\n\nconst a = $('Receive alert').item.json;\nconst esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst titulos = {\n  error_hubspot: 'HubSpot rejected a request',\n  error_correo: 'An email could not be sent',\n  error_flujo: 'A workflow stopped',\n  error_red: 'No internet connection',\n  ia_agotada: 'AI failed after 3 attempts',\n  aprobacion_vencida: 'Approval expired (48 h, no decision)',\n  resumen_diario: 'Daily summary',\n  demo_agendada: 'Demo booked 🎉',\n  health_check: 'Daily health check failed',\n  prueba: 'Test alert'\n};\nconst iconos = { critica: '🔴', aviso: '🟠', info: '🟢' };\nconst icono = iconos[a.gravedad] || '🟠';\nconst titulo = titulos[a.tipo] || a.tipo;\nconst lineas = [icono + ' <b>Stockelo ' + esc(a.proyecto) + ' · ' + esc(titulo) + '</b>', ''];\nif (a.tipo === 'resumen_diario') {\n  lineas.push(esc(a.detalle));\n} else {\n  lineas.push('<b>' + (a.tipo === 'demo_agendada' ? 'Update' : 'What happened') + ':</b> ' + esc(a.detalle));\n  if (a.paso) lineas.push('<b>Where:</b> ' + esc(a.flujo) + ' → ' + esc(a.paso));\n  if (a.lead_id) lineas.push('<b>Lead:</b> <code>' + esc(a.lead_id) + '</code>');\n  if (a.accion_sugerida) lineas.push('', '<b>What to do:</b> ' + esc(a.accion_sugerida));\n}\n// Links: HubSpot opens on any phone; n8n runs on the Mac (localhost), so the run number is shown instead\nif (a.link) {\n  const l = String(a.link);\n  if (l.includes('hubspot.com')) lineas.push('', '<a href=\"' + esc(l) + '\">Open the deal in HubSpot</a>');\n  else if (l.includes('localhost') || l.includes('127.0.0.1')) {\n    const ej = (l.match(/executions\\/([A-Za-z0-9-]+)/) || [])[1];\n    lineas.push('', '<b>In n8n:</b> ' + (ej ? 'run <code>#' + esc(ej) + '</code> (open it on the Mac)' : 'check the runs on the Mac'));\n  } else lineas.push('', '<a href=\"' + esc(l) + '\">Open link</a>');\n}\nreturn { json: { chat_id: CHAT_ID, texto: lineas.join('\\n').slice(0, 4000), fila_id: $json.id } };"
+      }
+    },
+    {
+      "id": "a45bfcdf-c397-4a76-82bc-7ffbbb2ff239",
+      "name": "Send via Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.texto }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "webhookId": "dcf7c033-026f-462b-8b4a-98cf7183db25"
+    },
+    {
+      "id": "0743be6d-8da7-4b21-b2e6-a447fad09d36",
+      "name": "Mark alert sent",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_ALERTS",
+          "cachedResultName": "STK · Alertas"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Build message').item.json.fila_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "alerta_enviada": true,
+            "enviada_en": "={{ $now.toISO() }}"
+          },
+          "schema": [
+            {
+              "id": "alerta_enviada",
+              "displayName": "alerta_enviada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "enviada_en",
+              "displayName": "enviada_en",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "33bbbc87-4ff8-40a7-aa27-3201da402285",
+      "name": "Sticky Note 39bd3487",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -96
+      ],
+      "parameters": {
+        "content": "## STK-SHARED · Send alert\nReusable building block for every Stockelo project (P1, P3, P4).\n\n1. Receives the alert: what failed, where, which case and what to do.\n2. **No duplicate alerts:** the same failure for the same case is only sent once (dedupe key). A key only counts once it was **delivered**, so an alert Telegram could not deliver (e.g. during an internet drop) is retried on the next run.\n3. Logs it in the **STK · Alertas** table *before* sending, so if Telegram fails the evidence stays with `alerta_enviada = false`.\n4. Sends it via **Telegram**, a channel independent of Gmail and HubSpot (the systems most likely to fail).",
+        "color": 5,
+        "width": 1280,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Receive alert": {
+      "main": [
+        [
+          {
+            "node": "New alert? (no repeats)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New alert? (no repeats)": {
+      "main": [
+        [
+          {
+            "node": "Log alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log alert": {
+      "main": [
+        [
+          {
+            "node": "Build message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build message": {
+      "main": [
+        [
+          {
+            "node": "Send via Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send via Telegram": {
+      "main": [
+        [
+          {
+            "node": "Mark alert sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodeGroups": [],
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

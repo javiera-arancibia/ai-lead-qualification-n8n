@@ -1,0 +1,694 @@
+{
+  "name": "STK-P1 · Health check (smoke test)",
+  "description": null,
+  "nodes": [
+    {
+      "id": "05a68ae4-a52d-4fde-ae21-79d6224d03de",
+      "name": "Run health check",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -260,
+        -120
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "29af2742-2ce8-4359-ac6e-a09acc2b994b",
+      "name": "Every day at 8:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -260,
+        120
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8,
+              "triggerAtMinute": 30
+            }
+          ]
+        },
+        "misfirePolicy": "coalesce"
+      }
+    },
+    {
+      "id": "0a2fa714-62be-4b09-9e36-199a00b4bcc5",
+      "name": "API rejects calls without key",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/stockelo/interesados",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{\"health_check\": true}"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "3abe2665-4027-4228-bb02-58eeccdb0254",
+      "name": "API rejects a wrong key",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/stockelo/interesados",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Stockelo-Key",
+              "value": "wrong-key-health-check"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{\"health_check\": true}"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "7308f544-0438-4ca3-8f6f-9f3e1e58117c",
+      "name": "Metrics API accepts the key",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://localhost:5678/webhook/stockelo/metricas",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 20000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "prefijo",
+              "value": "__health__"
+            }
+          ]
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "cbccdba3-0e75-4502-843a-2f07a8f55f2f",
+      "name": "Web form is online",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://localhost:5678/form/stockelo-contacto",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 20000
+        }
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "89dee670-47a6-4e16-8d68-d0f4ab17c968",
+      "name": "HubSpot token and pipeline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.hubapi.com/crm/v3/pipelines/deals",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 20000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "hubspotAppToken"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b5cd9860-cf70-4877-a885-d7f4b16b75fc",
+      "name": "Gemini key and model",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 20000
+        },
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "b8b0bf2b-6810-47a4-9948-425b4b6a9c90",
+      "name": "Telegram bot reachable",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "resource": "chat",
+        "operation": "get",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID"
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "webhookId": "6f572a47-cfc7-483d-8c7c-46ede5de92df"
+    },
+    {
+      "id": "d6e16cd9-eb7d-4f73-93d1-3d70ba23896e",
+      "name": "Leads of the last 48 h",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_LEAD_LOG",
+          "cachedResultName": "STK · Registro de interesados"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "recibido_en",
+              "condition": "gte",
+              "keyValue": "={{ $now.minus(48, 'hours').toUTC().toISO() }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "8f9fdcdb-b38a-4f42-9873-400111595a01",
+      "name": "Open approvals",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_LEAD_LOG",
+          "cachedResultName": "STK · Registro de interesados"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "aprobacion_estado",
+              "condition": "eq",
+              "keyValue": "pendiente"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c5c2fef6-54b3-4fa0-addc-9c9e7109089b",
+      "name": "Daily digests sent",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_ALERTS",
+          "cachedResultName": "STK · Alertas"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "clave",
+              "condition": "like",
+              "keyValue": "resumen-diario:%"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "6124f0a1-11b9-48cf-b895-cb4845675493",
+      "name": "Health report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Health report: one row per check. PASS = fine · WARN = look at it · FAIL = something is broken.\nconst one = (n) => { try { return $(n).first().json; } catch (e) { return {}; } };\nconst all = (n) => { try { return $(n).all().map(i => i.json).filter(r => r && Object.keys(r).length); } catch (e) { return []; } };\nconst status = (r) => Number((r && r.statusCode) || 0);\nconst errOf = (r) => (r && r.error) ? String(r.error.message || r.error).slice(0, 160) : '';\nconst rows = [];\nconst add = (area, check, ok, detail, level) => rows.push({ area, check, status: ok ? 'PASS' : (level || 'FAIL'), detail });\nconst ago = (iso) => { const d = DateTime.fromISO(String(iso || '')); return d.isValid ? $now.diff(d, 'hours').hours : null; };\n\n// 1. Security: the lead API must reject callers without the right key\nlet r = one('API rejects calls without key');\nadd('Security', 'API rejects calls without the key', status(r) === 403,\n  status(r) === 403 ? '403 as expected' : (status(r) >= 200 && status(r) < 300 ? 'DANGER: the API accepted a call with no key' : 'Got ' + (status(r) || errOf(r) || 'no answer') + ' (API offline?)'));\nr = one('API rejects a wrong key');\nadd('Security', 'API rejects a wrong key', status(r) === 403,\n  status(r) === 403 ? '403 as expected' : 'Got ' + (status(r) || errOf(r) || 'no answer'));\n\n// 2. Entry points online\nr = one('Metrics API accepts the key');\nadd('Entry points', 'Metrics API answers with the key', status(r) === 200, status(r) === 200 ? '200 OK' : 'Got ' + (status(r) || errOf(r) || 'no answer'));\nr = one('Web form is online');\nconst formOk = status(r) === 200 && String(r.body || r.data || '').includes('Talk to Stockelo');\nadd('Entry points', 'Web form opens', formOk, formOk ? '200 OK, form visible' : 'Got ' + (status(r) || errOf(r) || 'no answer'));\n\n// 3. External services (credentials still valid, nothing renamed or retired)\nr = one('HubSpot token and pipeline');\nconst STAGES = ['STAGE_ID_NEW_LEAD', 'STAGE_ID_NEEDS_INFO', 'STAGE_ID_AWAITING_APPROVAL', 'STAGE_ID_QUALIFIED', 'STAGE_ID_DEMO_BOOKED', 'STAGE_ID_CLOSED_WON', 'STAGE_ID_CLOSED_LOST'];\nconst found = new Set(((r.body || {}).results || []).flatMap(p => (p.stages || []).map(s => String(s.id))));\nconst missing = STAGES.filter(s => !found.has(s));\nadd('Services', 'HubSpot token and the 7 pipeline stages', status(r) === 200 && missing.length === 0,\n  status(r) !== 200 ? 'Got ' + (status(r) || errOf(r) || 'no answer') + ' (token expired or revoked?)' : (missing.length ? 'Missing stages: ' + missing.join(', ') : 'Token valid, 7/7 stages found'));\nconst LABELS = { 'STAGE_ID_NEW_LEAD': 'New lead', 'STAGE_ID_NEEDS_INFO': 'Needs info', 'STAGE_ID_AWAITING_APPROVAL': 'Awaiting approval', 'STAGE_ID_QUALIFIED': 'Qualified', 'STAGE_ID_DEMO_BOOKED': 'Demo booked', 'STAGE_ID_CLOSED_WON': 'Closed won', 'STAGE_ID_CLOSED_LOST': 'Closed lost' };\nconst labelOf = new Map(((r.body || {}).results || []).flatMap(p => (p.stages || []).map(s => [String(s.id), s.label])));\nconst wrong = Object.entries(LABELS).filter(([id, l]) => labelOf.has(id) && labelOf.get(id) !== l).map(([id, l]) => labelOf.get(id) + ' (should be ' + l + ')');\nif (status(r) === 200) add('Services', 'HubSpot stage names in English', wrong.length === 0, wrong.length ? 'Not English: ' + wrong.join(', ') : '7/7 in English', 'WARN');\nr = one('Gemini key and model');\nadd('Services', 'Gemini key and model gemini-3.5-flash-lite', status(r) === 200,\n  status(r) === 200 ? 'Key valid, model available' : 'Got ' + (status(r) || errOf(r) || 'no answer') + ' (key invalid or model retired?)');\nr = one('Telegram bot reachable');\nadd('Services', 'Telegram alert bot', !r.error && !!(r.id || (r.result && r.result.id)), r.error ? errOf(r) : 'Bot can reach the alert chat');\n\n// 4. Data and processing\nconst leadsRaw = all('Leads of the last 48 h');\n// A read error comes back as one item with an error object and no lead_id (the log also has its own 'error' column)\nconst readErr = leadsRaw.find(x => x.error && !x.lead_id);\nif (readErr) add('Data', 'Lead log readable', false, errOf(readErr));\nelse {\n  const leads = leadsRaw.filter(x => x.lead_id);\n  const stuck = leads.filter(x => x.estado === 'recibido' && (ago(x.recibido_en) ?? 0) > 0.5);\n  add('Data', 'No lead stuck without processing (48 h)', stuck.length === 0,\n    stuck.length ? stuck.length + ' stuck: ' + stuck.map(x => x.lead_id).slice(0, 5).join(', ') : leads.length + ' leads checked, none stuck');\n  const failed = leads.filter(x => String(x.estado || '').startsWith('error'));\n  add('Data', 'No lead with errors (48 h)', failed.length === 0,\n    failed.length ? failed.length + ' with errors: ' + failed.map(x => x.lead_id + ' ' + x.estado).slice(0, 5).join(', ') : 'None', 'WARN');\n}\nconst open = all('Open approvals').filter(x => x.lead_id);\n// Approvals expire at 48 h (Reply settings: minutos_hasta_vencer = 2880). Still 'pendiente' after 50 h = the wait was lost.\nconst late = open.filter(x => (ago(x.aprobacion_pedida_en) ?? 0) > 50);\nadd('Data', 'No approval stuck past its 48 h expiry', late.length === 0,\n  late.length ? late.length + ' stuck (wait lost?): ' + late.map(x => x.lead_id).join(', ') : open.length + ' open, all within time');\n\n// 5. Watchdog heartbeat (daily 9:00 digest). WARN only: the Mac may have been asleep at 9:00.\nconst digests = all('Daily digests sent').filter(x => x.clave);\nconst last = digests.map(x => DateTime.fromISO(String(x.creada_en || x.createdAt || ''))).filter(d => d.isValid).sort((a, b) => b - a)[0];\nconst h = last ? Math.round($now.diff(last, 'hours').hours) : null;\nadd('Watchdog', 'Daily digest sent in the last 26 h', h !== null && h <= 26,\n  h === null ? 'No digest found yet' : 'Last digest ' + h + ' h ago' + (h > 26 ? ' (Mac asleep at 9:00 or Watchdog off?)' : ''), 'WARN');\n\nconst fails = rows.filter(x => x.status === 'FAIL').length, warns = rows.filter(x => x.status === 'WARN').length;\nconst overall = { area: 'SUMMARY', check: 'Overall', status: fails ? 'FAIL' : (warns ? 'WARN' : 'PASS'),\n  detail: (rows.length - fails - warns) + '/' + rows.length + ' passed' + (warns ? ', ' + warns + ' warning(s)' : '') + (fails ? ', ' + fails + ' FAILED' : '') + ' · ' + $now.setZone('America/Santiago').setLocale('en').toFormat('LLL d, HH:mm') };\nreturn [overall, ...rows].map(j => ({ json: j }));"
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "52b78db9-8c18-4ab8-b8ce-fee25060ced9",
+      "name": "Alert only if something failed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Only scheduled (production) runs send a Telegram alert, and only when something FAILED.\nconst items = $input.all().map(i => i.json);\nconst fails = items.filter(r => r.status === 'FAIL' && r.area !== 'SUMMARY');\nif (!fails.length || $execution.mode !== 'production') return [];\nconst day = $now.setZone('America/Santiago').toFormat('yyyy-MM-dd');\nreturn [{ json: {\n  clave: 'health-check:' + day + ':' + fails.map(f => f.check).join('|').slice(0, 150),\n  proyecto: 'P1', tipo: 'health_check', gravedad: 'critica', lead_id: '',\n  flujo: 'STK-P1 · Health check', paso: fails[0].check,\n  detalle: fails.map(f => f.check + ': ' + f.detail).join(' / ').slice(0, 900),\n  accion_sugerida: 'Open the latest Health check run in n8n, fix the failing item and run it again.', link: ''\n} }];"
+      }
+    },
+    {
+      "id": "fcb1452e-e2b3-4ff3-9c63-6fb1f22f1251",
+      "name": "Send alert (STK-SHARED)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2640,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WORKFLOW_ID_SEND_ALERT",
+          "cachedResultName": "STK-SHARED · Send alert"
+        },
+        "mode": "each",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "clave": "={{ $json.clave }}",
+            "proyecto": "={{ $json.proyecto }}",
+            "tipo": "={{ $json.tipo }}",
+            "gravedad": "={{ $json.gravedad }}",
+            "lead_id": "={{ $json.lead_id }}",
+            "flujo": "={{ $json.flujo }}",
+            "paso": "={{ $json.paso }}",
+            "detalle": "={{ $json.detalle }}",
+            "accion_sugerida": "={{ $json.accion_sugerida }}",
+            "link": "={{ $json.link }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "clave",
+              "displayName": "clave",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "proyecto",
+              "displayName": "proyecto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "tipo",
+              "displayName": "tipo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "gravedad",
+              "displayName": "gravedad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "flujo",
+              "displayName": "flujo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "paso",
+              "displayName": "paso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "detalle",
+              "displayName": "detalle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "accion_sugerida",
+              "displayName": "accion_sugerida",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "link",
+              "displayName": "link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "d27b6a55-3891-42e1-9e45-887f38bc7813",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -300,
+        -420
+      ],
+      "parameters": {
+        "color": 5,
+        "width": 1240,
+        "height": 260,
+        "content": "## STK-P1 · Health check (smoke test)\nOne click (or every day at 8:30) checks that the whole P1 system is healthy, **without sending emails or touching HubSpot data**:\n- **Security:** the lead API rejects calls without the key or with a wrong key.\n- **Entry points:** the web form and the metrics API answer.\n- **Services:** HubSpot token + the 7 pipeline stages, Gemini key + model, Telegram bot.\n- **Data:** no lead stuck, no lead with errors, no approval stuck past its expiry, Watchdog digest arriving daily.\n\nRun it after every change. Result = one table (PASS / WARN / FAIL). Scheduled runs send a Telegram alert only if something FAILED."
+      }
+    }
+  ],
+  "connections": {
+    "Run health check": {
+      "main": [
+        [
+          {
+            "node": "API rejects calls without key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every day at 8:30": {
+      "main": [
+        [
+          {
+            "node": "API rejects calls without key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API rejects calls without key": {
+      "main": [
+        [
+          {
+            "node": "API rejects a wrong key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API rejects a wrong key": {
+      "main": [
+        [
+          {
+            "node": "Metrics API accepts the key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Metrics API accepts the key": {
+      "main": [
+        [
+          {
+            "node": "Web form is online",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Web form is online": {
+      "main": [
+        [
+          {
+            "node": "HubSpot token and pipeline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot token and pipeline": {
+      "main": [
+        [
+          {
+            "node": "Gemini key and model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini key and model": {
+      "main": [
+        [
+          {
+            "node": "Telegram bot reachable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram bot reachable": {
+      "main": [
+        [
+          {
+            "node": "Leads of the last 48 h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leads of the last 48 h": {
+      "main": [
+        [
+          {
+            "node": "Open approvals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open approvals": {
+      "main": [
+        [
+          {
+            "node": "Daily digests sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily digests sent": {
+      "main": [
+        [
+          {
+            "node": "Health report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Health report": {
+      "main": [
+        [
+          {
+            "node": "Alert only if something failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert only if something failed": {
+      "main": [
+        [
+          {
+            "node": "Send alert (STK-SHARED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Santiago",
+    "saveManualExecutions": true,
+    "availableInMCP": true
+  },
+  "nodeGroups": [],
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

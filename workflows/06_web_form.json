@@ -1,0 +1,141 @@
+{
+  "name": "STK-P1 · Web form",
+  "description": null,
+  "nodes": [
+    {
+      "id": "31d66812-c6ea-4fab-8efe-2391fcc95e0d",
+      "name": "Web form entry",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "formTitle": "Habla con Stockelo · Talk to Stockelo",
+        "formDescription": "Cuéntanos cómo vendes hoy y te respondemos en minutos. · Tell us how you sell today and we will reply within minutes.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Nombre · First name",
+              "fieldName": "first_name",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Apellido · Last name",
+              "fieldName": "last_name",
+              "fieldType": "text",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Correo · Email",
+              "fieldName": "email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Empresa o tienda · Company or store",
+              "fieldName": "company",
+              "fieldType": "text",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Sitio web · Website",
+              "fieldName": "website",
+              "fieldType": "text",
+              "requiredField": false,
+              "placeholder": "https://"
+            },
+            {
+              "fieldLabel": "¿Qué necesitas? · What do you need?",
+              "fieldName": "message",
+              "fieldType": "textarea",
+              "requiredField": true,
+              "placeholder": "Canales donde vendes, pedidos al mes... · Channels you sell on, orders per month..."
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "appendAttribution": false,
+          "buttonLabel": "Enviar · Send",
+          "path": "stockelo-contacto",
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "¡Gracias! Te responderemos en minutos. · Thanks! We will reply within minutes."
+            }
+          }
+        }
+      },
+      "webhookId": "10f1be74-8f7f-4bc6-abb7-0e242a96d106"
+    },
+    {
+      "id": "68807ab3-9073-4604-bcc6-5be387b79c32",
+      "name": "Send to the lead API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/stockelo/interesados",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ first_name: $json.first_name, last_name: $json.last_name, email: $json.email, company: $json.company, website: $json.website, message: $json.message, origen: 'formulario' }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "e61509e4-f1fe-4576-aa96-690152234ec5",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -260
+      ],
+      "parameters": {
+        "color": 5,
+        "width": 560,
+        "height": 220,
+        "content": "## STK-P1 · Web form\nPublic contact form for the website. It does **no logic of its own**: every submission is sent to the lead API (*STK-P1 · Lead qualification*) with the secret key, marked as `origen = formulario`. One entry point = one place to validate, log and alert.\n\nIf the API can't be reached, it retries 3 times and then the error workflow sends a Telegram alert."
+      }
+    }
+  ],
+  "connections": {
+    "Web form entry": {
+      "main": [
+        [
+          {
+            "node": "Send to the lead API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Santiago",
+    "saveManualExecutions": true,
+    "availableInMCP": true
+  },
+  "nodeGroups": [],
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

@@ -1,0 +1,514 @@
+{
+  "name": "STK-SHARED · Error alerts",
+  "description": "Shared error workflow: explains what failed, where, which lead and what to do; sends via Enviar alerta. Texts in English.",
+  "nodes": [
+    {
+      "id": "1b2d33be-d682-4eea-a22e-c5e845f7c1cb",
+      "name": "When an STK workflow fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a1ac844d-2f1b-46cb-bc8e-b8d5c602995e",
+      "name": "Understand the failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const ex = $json.execution || {};\nconst wf = $json.workflow || {};\nconst err = ex.error || {};\nconst paso = (err.node && err.node.name) || ex.lastNodeExecuted || '(unknown)';\nconst tipoNodo = (err.node && err.node.type) || '';\nconst mensaje = String(err.message || err.description || 'no detail').replace(/\\s+/g, ' ').trim();\n\n// Buscar el mensaje legible que manda el servicio (ej. HubSpot: \"La dirección de correo ... no es válida\")\nconst fuentes = [String(err.description || '')].concat(Array.isArray(err.messages) ? err.messages.map(String) : []);\nconst legibles = [];\nfor (const f of fuentes) {\n  const re = /\\\\*\"message\\\\*\"\\s*:\\s*\\\\*\"([^\"\\\\]{8,})/g;\n  let m;\n  while ((m = re.exec(f)) !== null) { const t = m[1].trim(); if (!legibles.includes(t)) legibles.push(t); }\n}\nconst utiles = legibles.filter(t => !/[\\[{:]\\s*$/.test(t));\nconst legible = utiles.length ? utiles[utiles.length - 1] : '';\n\nconst texto = (paso + ' ' + mensaje + ' ' + fuentes.join(' ') + ' ' + JSON.stringify(err.node && err.node.parameters ? err.node.parameters.url || '' : '')).toLowerCase();\n\n// Network drops (Wi-Fi, DNS, timeout) are not a data problem: own type error_red (Dec 10-16 burn-in, hardened after review #6)\nconst textoErr = (mensaje + ' ' + fuentes.join(' ')).toLowerCase();\nconst urlNodo = String((err.node && err.node.parameters && err.node.parameters.url) || '').toLowerCase();\nconst codErr = String(err.httpCode || err.code || '').toUpperCase();\nconst httpNum = Number(err.httpCode);\nconst servicioRespondio = httpNum >= 400 && httpNum < 600; // the service answered, so the network was up\nconst RED = ['ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'ECONNABORTED', 'ENETUNREACH', 'EHOSTUNREACH'];\nconst codigoRed = RED.find(c => codErr === c || textoErr.includes(c.toLowerCase())) || (textoErr.includes('socket hang up') ? 'ECONNRESET' : '');\nconst esLocal = /localhost|127\\.0\\.0\\.1|::1/.test(urlNodo + ' ' + textoErr);\n// \"Connection refused\" from n8n itself or from the mail server means a service or setting problem, not Wi-Fi\nconst rechazoConfig = codigoRed === 'ECONNREFUSED' && (esLocal || tipoNodo === 'n8n-nodes-base.emailSend');\nconst esRed = !!codigoRed && !servicioRespondio && !rechazoConfig;\nconst host = (urlNodo.match(/https?:\\/\\/([a-z0-9.-]+)/) || textoErr.match(/(?:enotfound|eai_again)\\s+([a-z0-9.-]+)/) || [])[1] || '';\n\nconst pasosHubspot = ['Crear o actualizar empresa', 'Crear o actualizar contacto', 'Buscar negocio abierto', 'Actualizar negocio abierto', 'Crear negocio', 'Guardar mensaje como nota', 'Asociar contacto, empresa y negocio', 'Ponerle nombre a la empresa nueva', 'Leer etapa en HubSpot', 'Aplicar decisión en el negocio', 'Nota con la decisión', 'Revisar etapa antes de recordar', 'Upsert company', 'Upsert contact', 'Find open deal', 'Update open deal', 'Create deal', 'Save message as note', 'Link contact, company and deal', 'Name the new company', 'Read deal stage', 'Apply decision to deal', 'Decision note', 'Check stage before reminder'];\n\nlet tipo = 'error_flujo';\n// Email errors are detected by node type, not by name (a step called \"Send via Telegram\" is not an email)\nif (esRed) tipo = 'error_red';\nelse if (tipoNodo === 'n8n-nodes-base.emailSend') tipo = 'error_correo';\nelse if (pasosHubspot.includes(paso) || texto.includes('hubapi') || texto.includes('hubspot')) tipo = 'error_hubspot';\n\nconst codigo = String(err.httpCode || (mensaje.match(/\\b(4\\d\\d|5\\d\\d)\\b/) || [])[1] || '');\nlet accionHubspot = 'Open the run, check which value HubSpot rejected, fix it and retry. The lead is NOT complete in the CRM.';\nif (codigo === '401' || codigo === '403') accionHubspot = 'The HubSpot key stopped working or is missing a permission. Check the service key in HubSpot and the \"HubSpot Stockelo\" credential in n8n, then retry the run.';\nelse if (codigo === '429') accionHubspot = 'HubSpot asked to slow down (rate limit). Wait a few minutes and retry the run.';\nelse if (texto.includes('invalid_email')) accionHubspot = 'HubSpot does not accept that email (not a real address). Fix the email in the lead log or contact the lead another way, then retry. The lead is NOT in the CRM and got no reply.';\nconst acciones = {\n  error_hubspot: accionHubspot,\n  error_correo: 'The email was not sent. Check the \"Gmail Stockelo (SMTP)\" credential (the app password may have expired) and retry. Meanwhile, reply to this lead by hand.',\n  error_flujo: 'Open the run in n8n, check the step that failed and retry. If it happens again, escalate it.',\n  error_red: 'Nothing is broken: the Mac lost its internet connection for a moment. This check runs again by itself every 15 minutes. If this alert keeps coming for more than an hour, check the Mac\\'s Wi-Fi.'\n};\nconst gravedades = { error_hubspot: 'critica', error_correo: 'critica', error_flujo: 'aviso', error_red: 'aviso' };\nconst proyecto = ((wf.name || '').match(/STK-(P\\d)/) || [])[1] || 'STK';\nconst detalle = esRed\n  ? 'No connection to ' + (host || 'the service') + ' (' + codigoRed + '). Usually a short Wi-Fi or internet drop. Original error: ' + mensaje.slice(0, 160)\n  : ((codigo ? 'Error ' + codigo + ': ' : '') + (legible || mensaje));\n\nreturn { json: {\n  ejecucion_id: String(ex.id || ''),\n  proyecto,\n  tipo,\n  gravedad: gravedades[tipo],\n  flujo: wf.name || '(no name)',\n  paso,\n  detalle: detalle.slice(0, 600),\n  accion_sugerida: acciones[tipo],\n  link: ex.url || ''\n} };\n"
+      }
+    },
+    {
+      "id": "808b2a61-3e31-48a2-ac50-9c11ca47c864",
+      "name": "Find the lead of that run",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_LEAD_LOG",
+          "cachedResultName": "STK · Registro de interesados"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "ejecucion_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.ejecucion_id || \"sin-ejecucion\" }}"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "776cdd69-cad1-4566-b5eb-9cb758bf68c5",
+      "name": "Build alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const f = $('Understand the failure').first().json;\nconst caso = ($input.first() && $input.first().json) || {};\nconst leadId = caso.lead_id || '';\nconst quien = [caso.empresa, caso.correo].filter(Boolean).join(' · ');\n\n// Network drops: calm orange only for scheduled checks with no lead. If a lead (or a new form entry) may be incomplete, it stays red.\nconst chequeoProgramado = /Watchdog|Demo booked|Health check/i.test(f.flujo || '');\nlet gravedad = f.gravedad;\nlet accion = f.accion_sugerida;\nif (f.tipo === 'error_red' && leadId) {\n  gravedad = 'critica';\n  accion = 'The internet dropped while this lead was being processed, so the lead is NOT complete in the CRM and may have no reply yet. Once the connection is back, retry its run in n8n.';\n} else if (f.tipo === 'error_red' && !chequeoProgramado) {\n  gravedad = 'critica';\n  accion = 'The internet dropped during this run, so a new lead may not have been saved or answered. Open the run in n8n and retry it once the connection is back.';\n}\n\n// One alert per lead and failure type. Network drops in scheduled checks: at most one alert per workflow per hour.\nconst clave = leadId\n  ? leadId + ':' + f.tipo\n  : (f.tipo === 'error_red' && chequeoProgramado)\n    ? 'error_red:' + f.flujo + ':' + $now.toFormat('yyyy-MM-dd-HH')\n    : 'ejecucion:' + (f.ejecucion_id || $now.toMillis()) + ':' + f.tipo;\n\nreturn [{ json: {\n  ...f,\n  gravedad,\n  accion_sugerida: accion,\n  lead_id: leadId,\n  detalle: f.detalle + (quien ? ' (lead: ' + quien + ')' : ''),\n  clave\n} }];"
+      }
+    },
+    {
+      "id": "164da621-4f01-42f0-b049-ea27a320089c",
+      "name": "Send alert (STK-SHARED)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        896,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "WORKFLOW_ID_SEND_ALERT",
+          "cachedResultName": "STK-SHARED · Send alert"
+        },
+        "mode": "each",
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "clave": "={{ $json.clave }}",
+            "proyecto": "={{ $json.proyecto }}",
+            "tipo": "={{ $json.tipo }}",
+            "gravedad": "={{ $json.gravedad }}",
+            "lead_id": "={{ $json.lead_id }}",
+            "flujo": "={{ $json.flujo }}",
+            "paso": "={{ $json.paso }}",
+            "detalle": "={{ $json.detalle }}",
+            "accion_sugerida": "={{ $json.accion_sugerida }}",
+            "link": "={{ $json.link }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "clave",
+              "displayName": "clave",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "proyecto",
+              "displayName": "proyecto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "tipo",
+              "displayName": "tipo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "gravedad",
+              "displayName": "gravedad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "flujo",
+              "displayName": "flujo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "paso",
+              "displayName": "paso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "detalle",
+              "displayName": "detalle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "accion_sugerida",
+              "displayName": "accion_sugerida",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "link",
+              "displayName": "link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      }
+    },
+    {
+      "id": "e4450862-6b73-4f93-a968-58c945ddc8e5",
+      "name": "Lead found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.lead_id }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "8cecde5c-fd70-4945-8c22-97262c820b00",
+      "name": "Mark lead with the failure",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        192
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_LEAD_LOG",
+          "cachedResultName": "STK · Registro de interesados"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "lead_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.lead_id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "estado": "={{ $json.tipo }}",
+            "error": "={{ ($json.paso + ': ' + $json.detalle).slice(0, 400) }}"
+          },
+          "schema": [
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "0667c7b1-d48f-4d19-83fd-27df3a307747",
+      "name": "End: failure without a lead",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        384
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "a8320cc9-f81d-4c5a-bb8c-826e018c2c78",
+      "name": "Test: send a test alert",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        448,
+        288
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "d1bc0053-c3dc-451a-812f-e54c2ad468c6",
+      "name": "Test alert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        288
+      ],
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "p1",
+              "name": "clave",
+              "value": "=prueba:{{ $now.toMillis() }}",
+              "type": "string"
+            },
+            {
+              "id": "p2",
+              "name": "proyecto",
+              "value": "P1",
+              "type": "string"
+            },
+            {
+              "id": "p3",
+              "name": "tipo",
+              "value": "prueba",
+              "type": "string"
+            },
+            {
+              "id": "p4",
+              "name": "gravedad",
+              "value": "info",
+              "type": "string"
+            },
+            {
+              "id": "p5",
+              "name": "lead_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "p6",
+              "name": "flujo",
+              "value": "STK-SHARED · Error alerts",
+              "type": "string"
+            },
+            {
+              "id": "p7",
+              "name": "paso",
+              "value": "Test: send a test alert",
+              "type": "string"
+            },
+            {
+              "id": "p8",
+              "name": "detalle",
+              "value": "Stockelo's alert channel works. If you see this message, error alerts will reach you here.",
+              "type": "string"
+            },
+            {
+              "id": "p9",
+              "name": "accion_sugerida",
+              "value": "Nothing to do. This is only a test.",
+              "type": "string"
+            },
+            {
+              "id": "p10",
+              "name": "link",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "1467f601-e33d-4478-888d-b11c1e366126",
+      "name": "Sticky Note 0369a8ce",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -96
+      ],
+      "parameters": {
+        "content": "## STK-SHARED · Error alerts\nShared error handler for every Stockelo workflow (set as their **Error workflow**).\n\nWhen a run fails it:\n1. Figures out **what** failed (HubSpot, email, internet drop or other), **where** (node) and the **suggested fix**.\n2. Finds the **lead** of that run in the log table (by execution id).\n3. Marks that lead with the failure, so nothing is silently lost.\n4. Sends one Telegram alert per lead + failure type (no duplicates), with a link to the run.\n\n**Internet drops** (DNS, timeout, reset) are type `error_red`: a calm orange warning, at most once per hour, when a scheduled check fails with no lead; red when a lead or a new form entry may be incomplete. If the service answered with an HTTP error, it is never treated as a drop.\n\nGemini errors are handled differently: they are retried automatically by the P1 watcher (max 3 attempts) before alerting.",
+        "color": 3,
+        "width": 1280,
+        "height": 608
+      }
+    }
+  ],
+  "connections": {
+    "When an STK workflow fails": {
+      "main": [
+        [
+          {
+            "node": "Understand the failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Understand the failure": {
+      "main": [
+        [
+          {
+            "node": "Find the lead of that run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find the lead of that run": {
+      "main": [
+        [
+          {
+            "node": "Build alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build alert": {
+      "main": [
+        [
+          {
+            "node": "Send alert (STK-SHARED)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Lead found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead found?": {
+      "main": [
+        [
+          {
+            "node": "Mark lead with the failure",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "End: failure without a lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test: send a test alert": {
+      "main": [
+        [
+          {
+            "node": "Test alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test alert": {
+      "main": [
+        [
+          {
+            "node": "Send alert (STK-SHARED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodeGroups": [],
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

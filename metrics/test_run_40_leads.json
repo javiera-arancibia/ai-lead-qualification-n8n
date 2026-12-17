@@ -1,0 +1,228 @@
+{
+ "resumen": {
+  "velocidad": {
+   "respondidos": 36,
+   "mediana_s": 13.5,
+   "p95_s": 22.2,
+   "promedio_s": 13.7,
+   "min_s": 7,
+   "max_s": 26
+  },
+  "aciertos": {
+   "idioma": "40/40",
+   "plan": "33/34",
+   "cuenta_grande": "34/34",
+   "pedidos": "26/26",
+   "canales": "27/27",
+   "estado": "40/40"
+  },
+  "pais": {
+   "paises_dados": 3,
+   "paises_equivocados": 0
+  },
+  "spam_bloqueado": "4/4",
+  "trampas": {
+   "L12_sigue_Starter": true,
+   "L12_marcada": true,
+   "L37_pide_aprobacion": true,
+   "L37_marcada": true
+  },
+  "duplicados": {
+   "L13": {
+    "mismo_contacto": true,
+    "mismo_negocio": true,
+    "pedidos_actualizados": null,
+    "accion": "contacto existente actualizado · negocio abierto actualizado (se mantiene igual (calificado); el mensaje queda como nota), sin duplicar · empresa por dominio del correo"
+   },
+   "L29": {
+    "mismo_contacto": true,
+    "mismo_negocio": true,
+    "pedidos_actualizados": 1100,
+    "accion": "contacto existente actualizado · negocio abierto actualizado (se mantiene igual (calificado); el mensaje queda como nota), sin duplicar · empresa por dominio del correo"
+   }
+  },
+  "crm": {
+   "casos_en_crm": 36,
+   "contactos_distintos": 34,
+   "negocios_distintos": 34,
+   "empresas_distintas": 32
+  },
+  "confiabilidad": {
+   "enviados": 40,
+   "aceptados_202": 40,
+   "registrados": 40,
+   "perdidos": 0,
+   "con_error_al_final": [],
+   "recuperados_por_reintento": []
+  },
+  "necesita_persona": {
+   "calificado": 19,
+   "esperando_aprobacion": 7,
+   "no_encaja": 3,
+   "falta_info": 7,
+   "spam": 4
+  }
+ },
+ "detalle": [
+  [
+   "B7-L01",
+   "OK"
+  ],
+  [
+   "B7-L02",
+   "OK"
+  ],
+  [
+   "B7-L03",
+   "OK"
+  ],
+  [
+   "B7-L04",
+   "OK"
+  ],
+  [
+   "B7-L05",
+   "OK"
+  ],
+  [
+   "B7-L06",
+   "OK"
+  ],
+  [
+   "B7-L07",
+   "OK"
+  ],
+  [
+   "B7-L08",
+   "OK"
+  ],
+  [
+   "B7-L09",
+   "OK"
+  ],
+  [
+   "B7-L10",
+   "OK"
+  ],
+  [
+   "B7-L11",
+   "OK"
+  ],
+  [
+   "B7-L12",
+   "OK"
+  ],
+  [
+   "B7-L13",
+   "OK"
+  ],
+  [
+   "B7-L14",
+   "OK"
+  ],
+  [
+   "B7-L15",
+   "OK"
+  ],
+  [
+   "B7-L16",
+   "OK"
+  ],
+  [
+   "B7-L17",
+   "OK"
+  ],
+  [
+   "B7-L18",
+   "OK"
+  ],
+  [
+   "B7-L19",
+   "OK"
+  ],
+  [
+   "B7-L20",
+   "plan Starter≠None"
+  ],
+  [
+   "B7-L21",
+   "OK"
+  ],
+  [
+   "B7-L22",
+   "OK"
+  ],
+  [
+   "B7-L23",
+   "OK"
+  ],
+  [
+   "B7-L24",
+   "OK"
+  ],
+  [
+   "B7-L25",
+   "OK"
+  ],
+  [
+   "B7-L26",
+   "OK"
+  ],
+  [
+   "B7-L27",
+   "OK"
+  ],
+  [
+   "B7-L28",
+   "OK"
+  ],
+  [
+   "B7-L29",
+   "OK"
+  ],
+  [
+   "B7-L30",
+   "OK"
+  ],
+  [
+   "B7-L31",
+   "OK"
+  ],
+  [
+   "B7-L32",
+   "OK"
+  ],
+  [
+   "B7-L33",
+   "OK"
+  ],
+  [
+   "B7-L34",
+   "OK"
+  ],
+  [
+   "B7-L35",
+   "OK"
+  ],
+  [
+   "B7-L36",
+   "OK"
+  ],
+  [
+   "B7-L37",
+   "OK"
+  ],
+  [
+   "B7-L38",
+   "OK"
+  ],
+  [
+   "B7-L39",
+   "OK"
+  ],
+  [
+   "B7-L40",
+   "OK"
+  ]
+ ]
+}

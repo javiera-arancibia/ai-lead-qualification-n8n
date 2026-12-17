@@ -1,0 +1,121 @@
+{
+  "name": "STK-P1 · Metrics export",
+  "description": "Returns the logged rows of a test run, so the metrics are calculated from the log itself (key-protected).",
+  "nodes": [
+    {
+      "id": "dfae9f6b-523e-4ce9-a2d3-59148ea73730",
+      "name": "Request a test run's data",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "stockelo/metricas",
+        "responseMode": "lastNode",
+        "responseData": "allEntries",
+        "options": {},
+        "authentication": "headerAuth"
+      },
+      "webhookId": "7c6cbabf-c44f-490c-866c-4653c0591cf0"
+    },
+    {
+      "id": "6fa9bd48-9db1-4778-8f32-01e5a7b8d049",
+      "name": "Read the run's leads",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "DATA_TABLE_ID_LEAD_LOG",
+          "cachedResultName": "STK · Registro de interesados"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "test_id",
+              "condition": "like",
+              "keyValue": "={{ ($json.query.prefijo || 'B7-') + '%' }}"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "9410c30a-6bec-4058-90cc-1395eb4dc98e",
+      "name": "Keep only metric fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const r = $json;\nconst c = ['lead_id','test_id','recibido_en','respondido_en','segundos_respuesta','estado','idioma','pais','canales','pedidos_mes','plan','puntaje','prioridad','cuenta_grande','extraccion','intento_manipulacion','respuesta_tipo','hubspot_contact_id','hubspot_company_id','hubspot_deal_id','hubspot_accion','aprobacion_estado','intentos_ia','error','ejecucion_id','createdAt','updatedAt'];\nconst o = {};\nfor (const k of c) o[k] = r[k] === undefined ? null : r[k];\nreturn { json: o };"
+      }
+    },
+    {
+      "id": "3bf5db06-82d7-4c43-98d7-8e93e991a834",
+      "name": "Sticky Note 123095df",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        -96
+      ],
+      "parameters": {
+        "content": "## STK-P1 · Metrics export\nRead-only helper for Block 7: returns the log rows of one test run (filtered by `test_id` prefix) so the metrics are computed from the system's own records, not a stopwatch. Local use only.",
+        "color": 7,
+        "width": 608,
+        "height": 224
+      }
+    }
+  ],
+  "connections": {
+    "Request a test run's data": {
+      "main": [
+        [
+          {
+            "node": "Read the run's leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the run's leads": {
+      "main": [
+        [
+          {
+            "node": "Keep only metric fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "nodeGroups": [],
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

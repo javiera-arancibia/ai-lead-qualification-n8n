@@ -1,0 +1,594 @@
+{
+ "name": "STK-P1 · Demo booked (5C)",
+ "description": "Every 15 min: booked HubSpot meetings move the open deal to Demo booked, add a note and notify sales on Telegram. Texts in English.",
+ "nodes": [
+  {
+   "id": "72f205b4-b077-486d-a975-a8eb5d77a499",
+   "name": "Every 15 minutes",
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    0
+   ],
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "field": "minutes",
+       "minutesInterval": 15
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "2b452ac1-4515-467d-922f-3cdbc93c43aa",
+   "name": "Find new HubSpot meetings",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    224,
+    0
+   ],
+   "parameters": {
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "hubspotAppToken",
+    "method": "POST",
+    "url": "https://api.hubapi.com/crm/v3/objects/meetings/search",
+    "sendBody": true,
+    "contentType": "json",
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ filterGroups: [{ filters: [{ propertyName: 'hs_createdate', operator: 'GTE', value: String($now.minus(2, 'days').toMillis()) }] }], properties: ['hs_meeting_title', 'hs_meeting_start_time', 'hs_meeting_source', 'hs_createdate'], sorts: [{ propertyName: 'hs_createdate', direction: 'ASCENDING' }], limit: 100 }) }}",
+    "options": {}
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000
+  },
+  {
+   "id": "644bc0f9-6780-434f-a770-173a07e922d9",
+   "name": "One item per meeting",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    448,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "const r = $input.first().json.results || [];\nreturn r.map(m => ({ json: { meeting_id: m.id, titulo: m.properties.hs_meeting_title || '', inicio: m.properties.hs_meeting_start_time, fuente: m.properties.hs_meeting_source || '', agendada_en: m.properties.hs_createdate } }));"
+   }
+  },
+  {
+   "id": "582bcb79-f492-46b6-a30d-d4a09bb7fecd",
+   "name": "Meeting contacts",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    672,
+    0
+   ],
+   "parameters": {
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "hubspotAppToken",
+    "method": "GET",
+    "url": "=https://api.hubapi.com/crm/v4/objects/meetings/{{ $json.meeting_id }}/associations/contacts",
+    "options": {}
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000
+  },
+  {
+   "id": "07b052ff-2969-49b5-951f-687fb42d6c29",
+   "name": "One item per contact",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    896,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "const reuniones = $('One item per meeting').all();\nconst out = [];\n$input.all().forEach((it, i) => {\n  for (const c of (it.json.results || [])) out.push({ json: { ...reuniones[i].json, contact_id: String(c.toObjectId) } });\n});\nreturn out;"
+   }
+  },
+  {
+   "id": "114060a0-2cbc-47e5-baaa-7e63b97ea016",
+   "name": "Contact's deals",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1120,
+    0
+   ],
+   "parameters": {
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "hubspotAppToken",
+    "method": "GET",
+    "url": "=https://api.hubapi.com/crm/v4/objects/contacts/{{ $json.contact_id }}/associations/deals",
+    "options": {}
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000
+  },
+  {
+   "id": "e593ace2-26fd-4c43-8761-94280a1d94ca",
+   "name": "One item per deal",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1344,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "const base = $('One item per contact').all();\nconst out = [];\n$input.all().forEach((it, i) => {\n  for (const d of (it.json.results || [])) out.push({ json: { ...base[i].json, deal_id: String(d.toObjectId) } });\n});\nreturn out;"
+   }
+  },
+  {
+   "id": "44252f76-95c7-4a1a-92b1-6f55b4c9487f",
+   "name": "Read deal stage",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1568,
+    0
+   ],
+   "parameters": {
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "hubspotAppToken",
+    "method": "GET",
+    "url": "=https://api.hubapi.com/crm/v3/objects/deals/{{ $json.deal_id }}?properties=dealstage,pipeline,dealname",
+    "options": {}
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000
+  },
+  {
+   "id": "8d047d43-499c-4120-ab99-b37d2d6d839b",
+   "name": "Decide which deals move",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1792,
+    0
+   ],
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "language": "javaScript",
+    "jsCode": "// Reglas del 5C: solo avanzan negocios abiertos del embudo de Stockelo que todavía no tienen demo.\n// 'Awaiting approval' NO avanza: una cuenta grande necesita la decisión de una persona primero.\nconst ETAPAS = { 'STAGE_ID_NEW_LEAD': 'New lead', 'STAGE_ID_NEEDS_INFO': 'Needs info', 'STAGE_ID_QUALIFIED': 'Qualified' };\nconst DEMO = 'STAGE_ID_DEMO_BOOKED';\nconst base = $('One item per deal').all();\nconst vistos = new Set();\nconst out = [];\n$input.all().forEach((it, i) => {\n  const p = it.json.properties || {};\n  const b = base[i].json;\n  if (p.pipeline !== 'default' || !ETAPAS[p.dealstage] || vistos.has(b.deal_id)) return;\n  vistos.add(b.deal_id);\n  const local = b.inicio ? DateTime.fromISO(b.inicio).setZone('America/Santiago').setLocale('en').toFormat(\"cccc, LLLL d, HH:mm\") : 'no date';\n  const empresa = String(p.dealname || '').split(' · ')[0];\n  out.push({ json: { ...b, empresa, etapa_anterior: ETAPAS[p.dealstage], etapa_nueva: DEMO, fecha_local: local } });\n});\nreturn out;"
+   }
+  },
+  {
+   "id": "e7789c2a-c695-4d5c-9c2e-bd3e3d2d1b0d",
+   "name": "Move to Demo booked",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    2016,
+    0
+   ],
+   "parameters": {
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "hubspotAppToken",
+    "method": "PATCH",
+    "url": "=https://api.hubapi.com/crm/v3/objects/deals/{{ $json.deal_id }}",
+    "sendBody": true,
+    "contentType": "json",
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ properties: { dealstage: $json.etapa_nueva } }) }}",
+    "options": {}
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000
+  },
+  {
+   "id": "e4e8472a-3d46-4888-8bf0-1369fcc4a2f5",
+   "name": "Add note to deal",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    2240,
+    0
+   ],
+   "parameters": {
+    "authentication": "predefinedCredentialType",
+    "nodeCredentialType": "hubspotAppToken",
+    "method": "POST",
+    "url": "https://api.hubapi.com/crm/v3/objects/notes",
+    "sendBody": true,
+    "contentType": "json",
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ properties: { hs_timestamp: $now.toISO(), hs_note_body: '📅 <b>Demo booked by the customer</b> for ' + $('Decide which deals move').item.json.fecha_local + ' (Santiago time).<br>The deal moved by itself from \"' + $('Decide which deals move').item.json.etapa_anterior + '\" to \"Demo booked\" (n8n · STK-P1, 5C).' }, associations: [{ to: { id: $('Decide which deals move').item.json.deal_id }, types: [{ associationCategory: 'HUBSPOT_DEFINED', associationTypeId: 214 }] }] }) }}",
+    "options": {}
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000
+  },
+  {
+   "id": "292cc259-b743-419a-b6f9-618ef4fc2e72",
+   "name": "Notify team (Telegram)",
+   "type": "n8n-nodes-base.executeWorkflow",
+   "typeVersion": 1.2,
+   "position": [
+    2464,
+    0
+   ],
+   "parameters": {
+    "workflowId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "WORKFLOW_ID_SEND_ALERT"
+    },
+    "workflowInputs": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "clave": "={{ 'demo:' + $('Decide which deals move').item.json.deal_id }}",
+      "proyecto": "P1",
+      "tipo": "demo_agendada",
+      "gravedad": "info",
+      "lead_id": "",
+      "flujo": "",
+      "paso": "",
+      "detalle": "={{ $('Decide which deals move').item.json.empresa + ' booked a demo for ' + $('Decide which deals move').item.json.fecha_local + ' (Santiago time). The deal moved by itself from ' + $('Decide which deals move').item.json.etapa_anterior + ' to Demo booked.' }}",
+      "accion_sugerida": "Prepare the demo: the deal summary and full history are in HubSpot.",
+      "link": "={{ 'https://app.hubspot.com/contacts/YOUR_HUBSPOT_PORTAL_ID/record/0-3/' + $('Decide which deals move').item.json.deal_id }}"
+     },
+     "schema": [
+      {
+       "id": "clave",
+       "displayName": "clave",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "canBeUsedToMatch": true,
+       "type": "string"
+      },
+      {
+       "id": "proyecto",
+       "displayName": "proyecto",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "canBeUsedToMatch": true,
+       "type": "string"
+      },
+      {
+       "id": "tipo",
+       "displayName": "tipo",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "canBeUsedToMatch": true,
+       "type": "string"
+      },
+      {
+       "id": "gravedad",
+       "displayName": "gravedad",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "canBeUsedToMatch": true,
+       "type": "string"
+      },
+      {
+       "id": "lead_id",
+       "displayName": "lead_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "canBeUsedToMatch": true,
+       "type": "string"
+      },
+      {
+       "id": "flujo",
+       "displayName": "flujo",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "canBeUsedToMatch": true,
+       "type": "string"
+      },
+      {
+       "id": "paso",
+       "displayName": "paso",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "canBeUsedToMatch": true,
+       "type": "string"
+      },
+      {
+       "id": "detalle",
+       "displayName": "detalle",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "canBeUsedToMatch": true,
+       "type": "string"
+      },
+      {
+       "id": "accion_sugerida",
+       "displayName": "accion_sugerida",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "canBeUsedToMatch": true,
+       "type": "string"
+      },
+      {
+       "id": "link",
+       "displayName": "link",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "canBeUsedToMatch": true,
+       "type": "string"
+      }
+     ]
+    },
+    "options": {
+     "waitForSubWorkflow": true
+    }
+   }
+  },
+  {
+   "id": "af3eec2b-c6c6-4690-b37c-05115f7e0279",
+   "name": "Log demo in lead log",
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1.1,
+   "position": [
+    2688,
+    0
+   ],
+   "parameters": {
+    "resource": "row",
+    "operation": "update",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "DATA_TABLE_ID_LEAD_LOG",
+     "cachedResultName": "STK · Registro de interesados"
+    },
+    "matchType": "allConditions",
+    "filters": {
+     "conditions": [
+      {
+       "keyName": "hubspot_deal_id",
+       "condition": "eq",
+       "keyValue": "={{ $('Decide which deals move').item.json.deal_id }}"
+      }
+     ]
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "demo_agendada_en": "={{ $('Decide which deals move').item.json.agendada_en }}",
+      "demo_fecha": "={{ $('Decide which deals move').item.json.inicio }}"
+     },
+     "schema": [
+      {
+       "id": "demo_agendada_en",
+       "displayName": "demo_agendada_en",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "dateTime",
+       "canBeUsedToMatch": true
+      },
+      {
+       "id": "demo_fecha",
+       "displayName": "demo_fecha",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "dateTime",
+       "canBeUsedToMatch": true
+      }
+     ]
+    }
+   },
+   "alwaysOutputData": true
+  },
+  {
+   "id": "c7a0de3d-165a-40a0-ab6a-799308ac4187",
+   "name": "Sticky Note 1c8d0cc1",
+   "type": "n8n-nodes-base.stickyNote",
+   "typeVersion": 1,
+   "position": [
+    -32,
+    -96
+   ],
+   "parameters": {
+    "content": "## STK-P1 · 5C · Booked demo → deal moves by itself\nEvery 15 min: reads new HubSpot meetings (booked from the \"Book my demo\" button in the reply) → finds the contact's open Stockelo deal → moves it to **Demo booked**, leaves a note, pings the team on Telegram and logs the booking time.\n\n**Locks:** only open deals in *New lead / Needs info / Qualified* move. A large account *waiting for approval* never skips the human decision. Already moved = skipped (safe to re-run). 2-day look-back covers the Mac being asleep.",
+    "color": 5,
+    "width": 2848,
+    "height": 224
+   }
+  }
+ ],
+ "connections": {
+  "Every 15 minutes": {
+   "main": [
+    [
+     {
+      "node": "Find new HubSpot meetings",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Find new HubSpot meetings": {
+   "main": [
+    [
+     {
+      "node": "One item per meeting",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "One item per meeting": {
+   "main": [
+    [
+     {
+      "node": "Meeting contacts",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Meeting contacts": {
+   "main": [
+    [
+     {
+      "node": "One item per contact",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "One item per contact": {
+   "main": [
+    [
+     {
+      "node": "Contact's deals",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Contact's deals": {
+   "main": [
+    [
+     {
+      "node": "One item per deal",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "One item per deal": {
+   "main": [
+    [
+     {
+      "node": "Read deal stage",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Read deal stage": {
+   "main": [
+    [
+     {
+      "node": "Decide which deals move",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Decide which deals move": {
+   "main": [
+    [
+     {
+      "node": "Move to Demo booked",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Move to Demo booked": {
+   "main": [
+    [
+     {
+      "node": "Add note to deal",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Add note to deal": {
+   "main": [
+    [
+     {
+      "node": "Notify team (Telegram)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Notify team (Telegram)": {
+   "main": [
+    [
+     {
+      "node": "Log demo in lead log",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "availableInMCP": true,
+  "timezone": "America/Santiago"
+ },
+ "nodeGroups": [
+  {
+   "id": "086e17cd-b429-4699-ad00-e6569754248d",
+   "name": "1 · Find new bookings",
+   "nodeIds": [
+    "2b452ac1-4515-467d-922f-3cdbc93c43aa",
+    "644bc0f9-6780-434f-a770-173a07e922d9",
+    "582bcb79-f492-46b6-a30d-d4a09bb7fecd",
+    "07b052ff-2969-49b5-951f-687fb42d6c29",
+    "114060a0-2cbc-47e5-baaa-7e63b97ea016",
+    "e593ace2-26fd-4c43-8761-94280a1d94ca",
+    "44252f76-95c7-4a1a-92b1-6f55b4c9487f"
+   ]
+  },
+  {
+   "id": "3b20f4d4-6a1f-48fb-912f-b42dcfee1f0a",
+   "name": "2 · Decide & move the deal",
+   "nodeIds": [
+    "8d047d43-499c-4120-ab99-b37d2d6d839b",
+    "e7789c2a-c695-4d5c-9c2e-bd3e3d2d1b0d",
+    "e4e8472a-3d46-4888-8bf0-1369fcc4a2f5"
+   ]
+  },
+  {
+   "id": "cbfea928-1ba8-4cc1-8455-facddcc3c01c",
+   "name": "3 · Notify & log",
+   "nodeIds": [
+    "292cc259-b743-419a-b6f9-618ef4fc2e72",
+    "af3eec2b-c6c6-4690-b37c-05115f7e0279"
+   ]
+  }
+ ],
+ "pinData": {},
+ "meta": {
+  "templateCredsSetupCompleted": false
+ }
+}
