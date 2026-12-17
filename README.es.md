@@ -6,7 +6,7 @@
 
 **▶️ [Mira la demo de 85 segundos](https://youtu.be/TfwFwlz-QSA)** · 📄 [Caso de estudio completo](case-study/CASO_ESTUDIO_ES.md) · [Read in English](README.md)
 
-![Dashboard de resultados](images/results_dashboard.png)
+![Dashboard de resultados](images/dashboard_results.png)
 
 ## Resultados
 

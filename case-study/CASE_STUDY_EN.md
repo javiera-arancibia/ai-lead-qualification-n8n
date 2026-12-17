@@ -6,7 +6,7 @@
 
 ▶️ **Watch the 85-second demo:** https://youtu.be/yjTOFYJHBrM
 
-![Results dashboard](../images/results_dashboard.png)
+![Results dashboard](../images/dashboard_results.png)
 
 ## Results
 Measured on 40 realistic test leads, sent end to end through the live system and scored against an answer key written before the build.

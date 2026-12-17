@@ -6,7 +6,7 @@
 
 ▶️ **Mira la demo de 85 segundos:** https://youtu.be/TfwFwlz-QSA
 
-![Dashboard de resultados](../images/results_dashboard.png)
+![Dashboard de resultados](../images/dashboard_results.png)
 
 ## Resultados
 Medidos con 40 interesados de prueba realistas, enviados de punta a punta por el sistema en funcionamiento y comparados con respuestas correctas escritas antes de construirlo.
